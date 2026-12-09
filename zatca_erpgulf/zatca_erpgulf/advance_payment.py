@@ -12,6 +12,7 @@ from datetime import datetime
 import xml.etree.ElementTree as ET
 from frappe.utils.data import get_time
 import frappe
+from zatca_erpgulf.zatca_erpgulf import chain  # wassal fork (#305)
 import requests
 from decimal import Decimal, ROUND_HALF_UP
 from frappe import _
@@ -413,7 +414,7 @@ def additional_reference_advanve(invoice, company_abbr, sales_invoice_doc):
             cac_attachment, "cbc:EmbeddedDocumentBinaryObject"
         )
         cbc_embeddeddocumentbinaryobject.set("mimeCode", "text/plain")
-        pih = company_doc.custom_pih
+        pih = chain.take(sales_invoice_doc)  # wassal fork (#305)
         cbc_embeddeddocumentbinaryobject.text = pih
         cac_additionaldocumentreference22 = ET.SubElement(
             invoice, "cac:AdditionalDocumentReference"
@@ -1007,7 +1008,7 @@ def clearance_api(
                 frappe.msgprint(msg)
 
                 # Update PIH data without JSON formatting
-            company_doc.custom_pih = encoded_hash
+            chain.after_report(company_doc, encoded_hash)  # wassal fork (#305)
             company_doc.save(ignore_permissions=True)
 
             invoice_doc = frappe.get_doc("Advance Sales Invoice", invoice_number)
@@ -1228,6 +1229,7 @@ def zatca_call(
         tag_removed_xml = removetags(file_content)
         canonicalized_xml = canonicalize_xml(tag_removed_xml)
         hash1, encoded_hash = getinvoicehash(canonicalized_xml)
+        chain.advance(sales_invoice_doc, encoded_hash, compliance_type)  # wassal fork (#305): the chain moves at signing
         encoded_signature = digital_signature(hash1, company_abbr, source_doc)
         issuer_name, serial_number = extract_certificate_details(
             company_abbr, source_doc

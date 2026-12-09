@@ -8,6 +8,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from frappe import _
 import frappe
+from zatca_erpgulf.zatca_erpgulf import chain  # wassal fork (#305)
 from frappe.utils.data import get_time
 from zatca_erpgulf.zatca_erpgulf.country_code import country_code_mapping
 
@@ -465,17 +466,8 @@ def additional_reference(invoice, company_abbr, sales_invoice_doc):
 
         # Directly retrieve the PIH data without JSON parsing
         # pih = company_doc.custom_pih  # Assuming this is already in the correct format
-        if sales_invoice_doc.custom_zatca_pos_name:
-            zatca_settings = frappe.get_doc(
-                "ZATCA Multiple Setting", sales_invoice_doc.custom_zatca_pos_name
-            )
-            if zatca_settings.custom__use_company_certificate__keys != 1:
-                pih = zatca_settings.custom_pih
-            else:
-                linked_doc = frappe.get_doc("Company", zatca_settings.custom_linked_doctype)
-                pih = linked_doc.custom_pih
-        else:
-            pih = company_doc.custom_pih
+        # wassal fork (#305): the chain's holder, locked until this transaction ends.
+        pih = chain.take(sales_invoice_doc)
         cbc_embeddeddocumentbinaryobject.text = pih
 
         # Create the second AdditionalDocumentReference element for QR

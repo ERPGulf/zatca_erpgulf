@@ -17,6 +17,7 @@ import json
 from frappe.utils.data import get_time
 from frappe import _
 import frappe
+from zatca_erpgulf.zatca_erpgulf import chain  # wassal fork (#305)
 
 
 def get_tax_for_item(full_string, item):
@@ -385,17 +386,8 @@ def additional_reference(invoice, company_abbr, pos_invoice_doc):
 
         # Directly retrieve the PIH data without JSON parsing
         # pih = company_doc.custom_pih  # Assuming this is already in the correct format
-        if pos_invoice_doc.custom_zatca_pos_name:
-            zatca_settings = frappe.get_doc(
-                "ZATCA Multiple Setting", pos_invoice_doc.custom_zatca_pos_name
-            )
-            if zatca_settings.custom__use_company_certificate__keys != 1:
-                pih = zatca_settings.custom_pih
-            else:
-                linked_doc = frappe.get_doc("Company", zatca_settings.custom_linked_doctype)
-                pih = linked_doc.custom_pih
-        else:
-            pih = company_doc.custom_pih
+        # wassal fork (#305): the chain's holder, locked until this transaction ends.
+        pih = chain.take(pos_invoice_doc)
 
         cbc_embeddeddocumentbinaryobject.text = pih
 

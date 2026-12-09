@@ -2,6 +2,7 @@
 
 from frappe import _
 import frappe
+from zatca_erpgulf.zatca_erpgulf import chain  # wassal fork (#305)
 import requests
 from lxml import etree
 from zatca_erpgulf.zatca_erpgulf.event_log import log_zatca_event
@@ -249,20 +250,20 @@ def reporting_api_machine(
                     if zatca_settings.custom__use_company_certificate__keys != 1:
                         if zatca_settings.custom_send_pos_invoices_to_zatca_on_background:
                             frappe.msgprint(msg)
-                        zatca_settings.custom_pih = encoded_hash
+                        chain.after_report(zatca_settings, encoded_hash)  # wassal fork (#305)
                         zatca_settings.save(ignore_permissions=True)
                     else:
                         linked_doc = frappe.get_doc("Company", zatca_settings.custom_linked_doctype)
                         if linked_doc.custom_send_einvoice_background:
                             frappe.msgprint(msg)
-                        linked_doc.custom_pih = encoded_hash
+                        chain.after_report(linked_doc, encoded_hash)  # wassal fork (#305)
                         linked_doc.save(ignore_permissions=True)
 
                 else:
                     company_doc = frappe.get_doc("Company", pos_invoice_doc.company)
                     if company_doc.custom_send_einvoice_background:
                         frappe.msgprint(msg)
-                    company_doc.custom_pih = encoded_hash
+                    chain.after_report(company_doc, encoded_hash)  # wassal fork (#305)
                     company_doc.save(ignore_permissions=True)
 
                 invoice_doc = frappe.get_doc("POS Invoice", invoice_number)
@@ -333,20 +334,20 @@ def reporting_api_machine(
                             frappe.msgprint(msg)
 
                         # Update PIH data without JSON formatting
-                        zatca_settings.custom_pih = encoded_hash
+                        chain.after_report(zatca_settings, encoded_hash)  # wassal fork (#305)
                         zatca_settings.save(ignore_permissions=True)
                     else:
                         linked_doc = frappe.get_doc("Company", zatca_settings.custom_linked_doctype)
                         if linked_doc.custom_send_einvoice_background:
                             frappe.msgprint(msg)
-                        linked_doc.custom_pih = encoded_hash
+                        chain.after_report(linked_doc, encoded_hash)  # wassal fork (#305)
                         linked_doc.save(ignore_permissions=True)
 
                 else:
                     company_doc = frappe.get_doc("Company", pos_invoice_doc.company)
                     if company_doc.custom_send_einvoice_background:
                         frappe.msgprint(msg)
-                    company_doc.custom_pih = encoded_hash
+                    chain.after_report(company_doc, encoded_hash)  # wassal fork (#305)
                     company_doc.save(ignore_permissions=True)
 
 

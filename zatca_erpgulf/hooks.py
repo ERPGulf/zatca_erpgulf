@@ -46,6 +46,9 @@ doc_events = {
         "after_insert": "zatca_erpgulf.zatca_erpgulf.validations.duplicating_invoice",
         "on_submit": "zatca_erpgulf.zatca_erpgulf.pos_sign.zatca_background_on_submit",
     },
+    # wassal fork (#305): a form save never moves the invoice hash chain
+    "Company": {"validate": "zatca_erpgulf.zatca_erpgulf.chain.keep"},
+    "ZATCA Multiple Setting": {"validate": "zatca_erpgulf.zatca_erpgulf.chain.keep"},
 }
 
 
