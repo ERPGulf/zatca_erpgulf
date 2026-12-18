@@ -230,14 +230,16 @@ frappe.ui.form.on("POS Invoice", {
     refresh: function (frm) {
         // Load the company doctype to check phase setting
         if (frm.doc.company) {
-            frappe.db.get_value("Company", frm.doc.company, "custom_phase_1_or_2")
+            frappe.db.get_value("Company", frm.doc.company, ["custom_phase_1_or_2", "country"])
                 .then(value => {
                     let phase = value.message.custom_phase_1_or_2;
+                    let country = value.message.country;
 
                     if (
                         frm.doc.docstatus === 1 &&
                         !["CLEARED", "REPORTED"].includes(frm.doc.custom_zatca_status) &&
-                        phase === "Phase-2"
+                        phase === "Phase-2" &&
+                        country === "Saudi Arabia"
                     ) {
                         frm.add_custom_button(
                             __("Send invoice to ZATCA"),
@@ -268,8 +270,9 @@ frappe.ui.form.on("POS Invoice", {
 
 frappe.ui.form.on('POS Invoice', {
     refresh: function (frm) {
-        if (!frm.is_new() && frm.doc.custom_company_country === "Saudi Arabia") {
-            // Add menu item like Print PDF-A3
+        if (frm.is_new() || !frm.doc.company) return;
+        frappe.db.get_value("Company", frm.doc.company, "country").then(r => {
+            if ((r.message && r.message.country) !== "Saudi Arabia") return;
             frm.page.add_menu_item(__('Create XML for Debug'), function () {
                 frappe.call({
                     method: "zatca_erpgulf.zatca_erpgulf.pos_debug_xml.debug_call",
@@ -286,7 +289,7 @@ frappe.ui.form.on('POS Invoice', {
                     }
                 });
             });
-        }
+        });
     }
 });
 
