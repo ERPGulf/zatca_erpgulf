@@ -297,7 +297,7 @@ frappe.ui.form.on('POS Invoice', {
 
 frappe.ui.form.on("POS Invoice", {
     refresh(frm) {
-        if (frm.doc.docstatus === 0) set_company_country(frm);
+        set_company_country(frm);
     },
     company(frm) {
         set_company_country(frm);
@@ -308,8 +308,15 @@ function set_company_country(frm) {
     if (!frm.doc.company) return;
     frappe.db.get_value("Company", frm.doc.company, "country").then(r => {
         const country = (r.message && r.message.country) || "";
-        if (frm.doc.custom_company_country !== country) {
+        if (frm.doc.custom_company_country === country) return;
+
+        if (frm.doc.docstatus === 0) {
+            // Draft: normal update, saved with the invoice
             frm.set_value("custom_company_country", country);
+        } else {
+            // Submitted/cancelled: update on screen only, then re-check Depends On
+            frm.doc.custom_company_country = country;
+            frm.refresh_fields();
         }
     });
 }
