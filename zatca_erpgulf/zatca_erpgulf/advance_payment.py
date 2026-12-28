@@ -518,15 +518,16 @@ def customer_data_advance(invoice, sales_invoice_doc):
             invoice, "cac:AccountingCustomerParty"
         )
         cac_party_2 = ET.SubElement(cac_accountingcustomerparty, "cac:Party")
-        cac_partyidentification_1 = ET.SubElement(
-            cac_party_2, "cac:PartyIdentification"
-        )
-        cbc_id_4 = ET.SubElement(cac_partyidentification_1, CBC_ID)
-        cbc_id_4.set("schemeID", str(customer_doc.custom_buyer_id_type))
-        cbc_id_4.text = customer_doc.custom_buyer_id
+        if customer_doc.custom_b2c != 1 or customer_doc.custom_buyer_id:
+            cac_partyidentification_1 = ET.SubElement(
+                cac_party_2, "cac:PartyIdentification"
+            )
+            cbc_id_4 = ET.SubElement(cac_partyidentification_1, CBC_ID)
+            cbc_id_4.set("schemeID", str(customer_doc.custom_buyer_id_type))
+            cbc_id_4.text = customer_doc.custom_buyer_id
 
         address = None
-        if customer_doc.customer_primary_address:
+        if customer_doc.custom_b2c != 1 and customer_doc.customer_primary_address:
             address = frappe.get_doc("Address", customer_doc.customer_primary_address)
 
             if not address:
@@ -727,13 +728,13 @@ def item_data_advance(invoice, sales_invoice_doc, invoice_number):
             if sales_invoice_doc.custom_zatca_tax_category != "Standard":
                 reason_code = sales_invoice_doc.custom_exemption_reason_code
                 cbc_taxexemptionreasoncode = ET.SubElement(
-                    tax_category,
+                    cac_classifiedtaxcategory,
                     "cbc:TaxExemptionReasonCode"
                 )
                 cbc_taxexemptionreasoncode.text = reason_code
 
                 cbc_taxexemptionreason = ET.SubElement(
-                    tax_category,
+                    cac_classifiedtaxcategory,
                     "cbc:TaxExemptionReason"
                 )
 
@@ -1059,14 +1060,108 @@ def clearance_api(
         frappe.throw(_(f"Error in clearance API: {str(e)}"))
 
 
+def reporting_api_advance(
+    uuid1, encoded_hash, signed_xmlfile_name, invoice_number, sales_invoice_doc
+):
+    """Report a B2C (simplified) advance to ZATCA"""
+    company_doc = frappe.get_doc("Company", sales_invoice_doc.company)
+    production_csid = company_doc.custom_basic_auth_from_production
+    if not production_csid:
+        frappe.throw(_(f"Production CSID for company {company_doc.abbr} not found."))
+
+    invoice_base64 = xml_base64_decode(signed_xmlfile_name)
+
+    try:
+        response = requests.post(
+            url=get_api_url(company_doc.abbr, base_url="invoices/reporting/single"),
+            headers={
+                "accept": "application/json",
+                "accept-language": "en",
+                "Clearance-Status": "0",
+                "Accept-Version": "V2",
+                "Authorization": "Basic " + production_csid,
+                "Content-Type": "application/json",
+            },
+            json={
+                "invoiceHash": encoded_hash,
+                "uuid": uuid1,
+                "invoice": invoice_base64,
+            },
+            timeout=300,
+        )
+    except requests.exceptions.RequestException as e:
+        sales_invoice_doc.db_set(
+            {
+                "custom_zatca_status": "503 Service Unavailable",
+                "custom_zatca_full_response": f"Error: {str(e)}",
+            },
+            commit=True,
+        )
+        frappe.throw(_(f"Error in reporting API: {str(e)}"))
+
+    if response.status_code not in (200, 202):
+        sales_invoice_doc.db_set(
+            {
+                "custom_uuid": "Not Submitted",
+                "custom_zatca_status": "Not Submitted",
+                "custom_zatca_full_response": (
+                    f"Error: Status Code: {response.status_code}<br><br>{response.text}"
+                ),
+            },
+            commit=True,
+        )
+        frappe.throw(
+            _(
+                f"Error: ZATCA did not accept the advance. "
+                f"Status code: {response.status_code}<br><br>{response.text}"
+            )
+        )
+
+    msg = (
+        "REPORTED WITH WARNINGS: <br><br>"
+        if response.status_code == 202
+        else "SUCCESS: <br><br>"
+    )
+    msg += (
+        f"Status Code: {response.status_code}<br><br>"
+        f"ZATCA Response: {response.text}<br><br>"
+    )
+
+    company_doc.custom_pih = encoded_hash
+    company_doc.save(ignore_permissions=True)
+
+    sales_invoice_doc.db_set(
+        {
+            "custom_uuid": uuid1,
+            "custom_zatca_status": "REPORTED",
+            "custom_zatca_full_response": msg,
+        },
+        commit=True,
+    )
+
+    file = frappe.get_doc(
+        {
+            "doctype": "File",
+            "file_name": f"Reported_Advance_xml_file {sales_invoice_doc.name}.xml",
+            "attached_to_doctype": sales_invoice_doc.doctype,
+            "attached_to_name": sales_invoice_doc.name,
+            "is_private": 1,
+            "content": base64.b64decode(invoice_base64).decode("utf-8"),
+        }
+    )
+    file.save(ignore_permissions=True)
+    sales_invoice_doc.db_set("custom_ksa_einvoicing_xml", file.file_url)
+    success_log(response.text, uuid1, invoice_number)
+
+
 def invoice_typecode_standard_advance(invoice, sales_invoice_doc):
     """
     Sets the InvoiceTypeCode for a standard invoice based on sales invoice document attributes.
     """
     try:
         cbc_invoicetypecode = ET.SubElement(invoice, "cbc:InvoiceTypeCode")
-
-        cbc_invoicetypecode.set("name", "0100000")
+        is_b2c = frappe.db.get_value("Customer", sales_invoice_doc.party, "custom_b2c")
+        cbc_invoicetypecode.set("name", "0200000" if is_b2c else "0100000")
         cbc_invoicetypecode.text = "386"
         return invoice
     except (ET.ParseError, AttributeError, ValueError) as e:
@@ -1257,9 +1352,10 @@ def zatca_call(
         updated_xml_string= update_qr_toxml(final_xml_string,qrcodeb64, company_abbr)
         signed_xmlfile_name = structuring_signedxml(invoice_number,updated_xml_string)
         if compliance_type == "0":
-            # if customer_doc.custom_b2c != 1:
-
-            clearance_api(
+            send_to_zatca = (
+                reporting_api_advance if customer_doc.custom_b2c == 1 else clearance_api
+            )
+            send_to_zatca(
                 uuid1,
                 encoded_hash,
                 signed_xmlfile_name,
