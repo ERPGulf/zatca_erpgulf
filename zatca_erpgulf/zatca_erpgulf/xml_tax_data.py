@@ -442,7 +442,7 @@ def tax_data(invoice, sales_invoice_doc):
                     cac_legalmonetarytotal, "cbc:PrepaidAmount"
                 )
                 cbc_prepaidamount.set("currencyID", sales_invoice_doc.currency)
-                cbc_prepaidamount.text = str(advance_amount)
+                cbc_prepaidamount.text = f"{advance_amount:.2f}"
         rounding_amount = payable_rounding_amount(sales_invoice_doc, total_amount)
         if rounding_amount:
             cbc_roundingamount = ET.SubElement(
@@ -858,7 +858,7 @@ def tax_data_with_template(invoice, sales_invoice_doc):
                 cac_legalmonetarytotal, "cbc:PrepaidAmount"
             )
             cbc_prepaidamount.set("currencyID", sales_invoice_doc.currency)
-            cbc_prepaidamount.text = str(advance_amount)
+            cbc_prepaidamount.text = f"{advance_amount:.2f}"
         cbc_payableamount = ET.SubElement(cac_legalmonetarytotal, "cbc:PayableAmount")
         cbc_payableamount.set("currencyID", sales_invoice_doc.currency)
         # cbc_payableamount.text = str(
