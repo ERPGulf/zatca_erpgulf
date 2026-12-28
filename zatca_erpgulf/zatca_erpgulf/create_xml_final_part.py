@@ -970,96 +970,11 @@ def item_data_advance_invoice(invoice, sales_invoice_doc):
             if sales_invoice_doc.custom_submit_line_item_discount_to_zatca == 1:
                 ET.SubElement(price, qty, unitCode=single_item.uom).text = "1"
                 add_line_item_discount(price, single_item, sales_invoice_doc)
-
-        # === Advance Invoices if Claudion is Installed ===
         if (
             "claudion4saudi" in frappe.get_installed_apps()
-            and hasattr(sales_invoice_doc, "custom_advances_copy")
-            and sales_invoice_doc.custom_advances_copy
-            and sales_invoice_doc.custom_advances_copy[0].reference_name
+            and sales_invoice_doc.get("custom_advances_copy")
         ):
-            reference_name = sales_invoice_doc.custom_advances_copy[0].reference_name
-            advance_invoice = frappe.get_doc("Advance Sales Invoice", reference_name)
-
-            for i, single_item in enumerate(advance_invoice.custom_item):
-                line = ET.SubElement(invoice, "cac:InvoiceLine")
-                ET.SubElement(line, "cbc:ID").text = str(
-                    len(sales_invoice_doc.items) + i + 1
-                )
-                ET.SubElement(
-                    line, "cbc:InvoicedQuantity", unitCode=single_item.uom
-                ).text = "0.000000"
-                ET.SubElement(
-                    line,
-                    "cbc:LineExtensionAmount",
-                    currencyID=sales_invoice_doc.currency,
-                ).text = "0.00"
-
-                docref = ET.SubElement(line, "cac:DocumentReference")
-                ET.SubElement(docref, "cbc:ID").text = reference_name
-                ET.SubElement(docref, "cbc:UUID").text = (
-                    sales_invoice_doc.custom_advances_copy[0].uuid
-                )
-                ET.SubElement(docref, "cbc:IssueDate").text = str(
-                    sales_invoice_doc.custom_advances_copy[0].difference_posting_date
-                )
-                ET.SubElement(docref, "cbc:IssueTime").text = get_time_string(
-                    sales_invoice_doc.custom_advances_copy[0].posting_time
-                )
-                ET.SubElement(docref, "cbc:DocumentTypeCode").text = "386"
-
-                tax_total = ET.SubElement(line, "cac:TaxTotal")
-                ET.SubElement(
-                    tax_total, "cbc:TaxAmount", currencyID=sales_invoice_doc.currency
-                ).text = "0"
-                ET.SubElement(
-                    tax_total,
-                    "cbc:RoundingAmount",
-                    currencyID=sales_invoice_doc.currency,
-                ).text = "0"
-
-                subtotal = ET.SubElement(tax_total, "cac:TaxSubtotal")
-                ET.SubElement(
-                    subtotal, "cbc:TaxableAmount", currencyID=sales_invoice_doc.currency
-                ).text = str(abs(single_item.amount))
-                ET.SubElement(
-                    subtotal, "cbc:TaxAmount", currencyID=sales_invoice_doc.currency
-                ).text = str(
-                    abs(round(single_item.amount * item_tax_percentage / 100, 2))
-                )
-
-                tax_cat = ET.SubElement(subtotal, "cac:TaxCategory")
-                ET.SubElement(tax_cat, "cbc:ID").text = get_tax_code(
-                    sales_invoice_doc.custom_zatca_tax_category
-                )
-                ET.SubElement(tax_cat, "cbc:Percent").text = (
-                    f"{float(item_tax_percentage):.2f}"
-                )
-                ET.SubElement(
-                    ET.SubElement(tax_cat, "cac:TaxScheme"), "cbc:ID"
-                ).text = "VAT"
-
-                item_tag = ET.SubElement(line, "cac:Item")
-                ET.SubElement(item_tag, "cbc:Name").text = (
-                    f"{single_item.item_code}:{single_item.item_name}"
-                )
-
-                tax_cat_item = ET.SubElement(item_tag, "cac:ClassifiedTaxCategory")
-                ET.SubElement(tax_cat_item, "cbc:ID").text = get_tax_code(
-                    sales_invoice_doc.custom_zatca_tax_category
-                )
-                ET.SubElement(tax_cat_item, "cbc:Percent").text = (
-                    f"{float(item_tax_percentage):.2f}"
-                )
-                ET.SubElement(
-                    ET.SubElement(tax_cat_item, "cac:TaxScheme"), "cbc:ID"
-                ).text = "VAT"
-
-                ET.SubElement(
-                    ET.SubElement(line, "cac:Price"),
-                    "cbc:PriceAmount",
-                    currencyID=sales_invoice_doc.currency,
-                ).text = "0.00"
+            add_advance_lines(invoice, sales_invoice_doc)
 
         # Final Debug
         total_lines = len(invoice.findall("cac:InvoiceLine"))
@@ -1358,128 +1273,11 @@ def item_data_with_template_advance_invoice(invoice, sales_invoice_doc):
                     )
                     cbc_basequantity.text = "1"
                     add_line_item_discount(cac_price, single_item, sales_invoice_doc)
-
         if (
             "claudion4saudi" in frappe.get_installed_apps()
-            and hasattr(sales_invoice_doc, "custom_advances_copy")
-            and sales_invoice_doc.custom_advances_copy
+            and sales_invoice_doc.get("custom_advances_copy")
         ):
-            if sales_invoice_doc.custom_advances_copy[0].reference_name:
-                advance_line_id = len(sales_invoice_doc.items) + 1
-                reference_name = sales_invoice_doc.custom_advances_copy[
-                    0
-                ].reference_name
-                advance_invoice = frappe.get_doc(
-                    "Advance Sales Invoice", reference_name
-                )
-                for i, single_item in enumerate(advance_invoice.custom_item):
-                    adv_line = ET.SubElement(invoice, "cac:InvoiceLine")
-                    ET.SubElement(adv_line, "cbc:ID").text = str(advance_line_id + i)
-                    ET.SubElement(
-                        adv_line, "cbc:InvoicedQuantity", unitCode=str(single_item.uom)
-                    ).text = "0.000000"
-                    ET.SubElement(
-                        adv_line,
-                        "cbc:LineExtensionAmount",
-                        currencyID=sales_invoice_doc.currency,
-                    ).text = "0.00"
-
-                    docref = ET.SubElement(adv_line, "cac:DocumentReference")
-                    ET.SubElement(docref, "cbc:ID").text = str(
-                        sales_invoice_doc.custom_advances_copy[0].reference_name
-                    )
-
-                    ET.SubElement(docref, "cbc:UUID").text = str(
-                        sales_invoice_doc.custom_advances_copy[0].uuid
-                    )
-                    ET.SubElement(docref, "cbc:IssueDate").text = str(
-                        sales_invoice_doc.custom_advances_copy[
-                            0
-                        ].difference_posting_date
-                    )
-                    if (
-                        sales_invoice_doc.custom_advances_copy
-                        and sales_invoice_doc.custom_advances_copy[0].posting_time
-                    ):
-                        # Extract the first advance posting time
-                        posting_time = sales_invoice_doc.custom_advances_copy[
-                            0
-                        ].posting_time
-
-                        time = get_time(posting_time)
-                        issue_time = time.strftime("%H:%M:%S")
-                        # Format time as HH:MM:SS
-
-                        # Create the XML element for IssueTime
-                        ET.SubElement(docref, "cbc:IssueTime").text = str(issue_time)
-                    else:
-                        # Handle the case where posting_time is not available
-                        ET.SubElement(docref, "cbc:IssueTime").text = "00:00:00"
-                    ET.SubElement(docref, "cbc:DocumentTypeCode").text = "386"
-
-                    tax_total_adv = ET.SubElement(adv_line, "cac:TaxTotal")
-                    ET.SubElement(
-                        tax_total_adv,
-                        "cbc:TaxAmount",
-                        currencyID=sales_invoice_doc.currency,
-                    ).text = "0"
-                    ET.SubElement(
-                        tax_total_adv,
-                        "cbc:RoundingAmount",
-                        currencyID=sales_invoice_doc.currency,
-                    ).text = "0"
-
-                    subtotal = ET.SubElement(tax_total_adv, "cac:TaxSubtotal")
-                    ET.SubElement(
-                        subtotal,
-                        "cbc:TaxableAmount",
-                        currencyID=sales_invoice_doc.currency,
-                    ).text = str(abs(single_item.amount))
-                    ET.SubElement(
-                        subtotal, "cbc:TaxAmount", currencyID=sales_invoice_doc.currency
-                    ).text = str(
-                        abs(round(single_item.amount * item_tax_percentage / 100, 2))
-                    )
-
-                    tax_cat = ET.SubElement(subtotal, "cac:TaxCategory")
-                    zatca_tax_category = item_tax_template.custom_zatca_tax_category
-                    if zatca_tax_category == "Standard":
-                        cbc_id_12.text = "S"
-                    elif zatca_tax_category == ZERO_RATED:
-                        cbc_id_12.text = "Z"
-                    elif zatca_tax_category == "Exempted":
-                        cbc_id_12.text = "E"
-                    elif zatca_tax_category == OUTSIDE_SCOPE:
-                        cbc_id_12.text = "O"
-                    ET.SubElement(tax_cat, "cbc:ID").text = cbc_id_12.text
-                    ET.SubElement(tax_cat, "cbc:Percent").text = (
-                        f"{float(item_tax_percentage):.2f}"
-                    )
-                    ET.SubElement(
-                        ET.SubElement(tax_cat, "cac:TaxScheme"), "cbc:ID"
-                    ).text = "VAT"
-
-                    item_tag_adv = ET.SubElement(adv_line, "cac:Item")
-                    ET.SubElement(item_tag_adv, "cbc:Name").text = (
-                        f"{single_item.item_code}:{single_item.item_name}"
-                    )
-                    tax_cat_adv = ET.SubElement(
-                        item_tag_adv, "cac:ClassifiedTaxCategory"
-                    )
-                    ET.SubElement(tax_cat_adv, "cbc:ID").text = cbc_id_12.text
-                    ET.SubElement(tax_cat_adv, "cbc:Percent").text = (
-                        f"{float(item_tax_percentage):.2f}"
-                    )
-                    ET.SubElement(
-                        ET.SubElement(tax_cat_adv, "cac:TaxScheme"), "cbc:ID"
-                    ).text = "VAT"
-
-                    ET.SubElement(
-                        ET.SubElement(adv_line, "cac:Price"),
-                        "cbc:PriceAmount",
-                        currencyID=sales_invoice_doc.currency,
-                    ).text = "0.00"
-
+            add_advance_lines(invoice, sales_invoice_doc)
         return invoice
     except (ValueError, KeyError, TypeError) as e:
         frappe.throw(
@@ -1538,3 +1336,56 @@ def xml_structuring(invoice):
                 "Please contact your system administrator."
             )
         )
+def add_advance_lines(invoice, sales_invoice_doc):
+    """Add one prepayment line for each advance (ZATCA KSA-26 to KSA-34)"""
+
+    def money(value):
+        return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    currency = sales_invoice_doc.currency
+    line_id = len(sales_invoice_doc.items)
+
+    for row in sales_invoice_doc.get("custom_advances_copy") or []:
+        if not row.reference_name:
+            continue
+        advance = frappe.get_doc("Advance Sales Invoice", row.reference_name)
+        vat_rate = float(advance.taxes[0].rate)
+        taxable = money(advance.total)
+        vat = money(float(taxable) * vat_rate / 100)
+        tax_code = get_tax_code(advance.custom_zatca_tax_category)
+        line_id += 1
+
+        line = ET.SubElement(invoice, "cac:InvoiceLine")
+        ET.SubElement(line, "cbc:ID").text = str(line_id)
+        ET.SubElement(line, "cbc:InvoicedQuantity", unitCode="PCE").text = "0.000000"
+        ET.SubElement(line, "cbc:LineExtensionAmount", currencyID=currency).text = "0.00"
+
+        docref = ET.SubElement(line, "cac:DocumentReference")
+        ET.SubElement(docref, "cbc:ID").text = advance.name
+        ET.SubElement(docref, "cbc:UUID").text = advance.custom_uuid
+        ET.SubElement(docref, "cbc:IssueDate").text = str(advance.posting_date)
+        ET.SubElement(docref, "cbc:IssueTime").text = get_time_string(advance.posting_time)
+        ET.SubElement(docref, "cbc:DocumentTypeCode").text = "386"
+
+        tax_total = ET.SubElement(line, "cac:TaxTotal")
+        ET.SubElement(tax_total, "cbc:TaxAmount", currencyID=currency).text = "0.00"
+        ET.SubElement(tax_total, "cbc:RoundingAmount", currencyID=currency).text = "0.00"
+        subtotal = ET.SubElement(tax_total, "cac:TaxSubtotal")
+        ET.SubElement(subtotal, "cbc:TaxableAmount", currencyID=currency).text = str(taxable)
+        ET.SubElement(subtotal, "cbc:TaxAmount", currencyID=currency).text = str(vat)
+        add_tax_category(subtotal, "cac:TaxCategory", tax_code, vat_rate)
+
+        item = ET.SubElement(line, "cac:Item")
+        ET.SubElement(item, "cbc:Name").text = f"Advance payment {advance.name}"
+        add_tax_category(item, "cac:ClassifiedTaxCategory", tax_code, vat_rate)
+
+        price = ET.SubElement(line, "cac:Price")
+        ET.SubElement(price, "cbc:PriceAmount", currencyID=currency).text = "0.00"
+
+
+def add_tax_category(parent, tag, tax_code, vat_rate):
+    """Add the VAT category, rate and scheme"""
+    category = ET.SubElement(parent, tag)
+    ET.SubElement(category, "cbc:ID").text = tax_code
+    ET.SubElement(category, "cbc:Percent").text = f"{vat_rate:.2f}"
+    ET.SubElement(ET.SubElement(category, "cac:TaxScheme"), "cbc:ID").text = "VAT"
