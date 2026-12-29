@@ -121,38 +121,29 @@ def generate_item_wise_tax_detail(sales_invoice_doc, tax_index=0):
     sales_invoice_doc.taxes[tax_index].item_wise_tax_detail = json.dumps(item_wise_tax_detail)
 
     return sales_invoice_doc.taxes[tax_index].item_wise_tax_detail
-
-
+    
 def get_tax_total_from_items(sales_invoice_doc):
-    """Getting tax total for items"""
+    """VAT of the advance, exactly as shown on the form and posted to the ledger."""
     try:
-        total_tax = 0
-        tax_detail = generate_item_wise_tax_detail(sales_invoice_doc)
-        for single_item in sales_invoice_doc.custom_item:
-            _item_tax_amount, tax_percent = get_tax_for_item(
-                tax_detail, single_item.item_code
-            )
-            total_tax = total_tax + (single_item.net_amount * (tax_percent / 100))
+        total_tax = abs(float(sales_invoice_doc.taxes[0].tax_amount or 0))
         return total_tax
+    except IndexError:
+        frappe.throw(
+            _("The tax table is empty. Add one VAT row before sending to ZATCA."),
+            title=_(TAX_CALCULATION_ERROR),
+        )
+        return None
     except AttributeError as e:
         frappe.throw(
-            _(
-                f"AttributeError in get_tax_total_from_items: {str(e)}",
-                TAX_CALCULATION_ERROR,
-            )
+            _(f"AttributeError in get_tax_total_from_items: {str(e)}"),
+            title=_(TAX_CALCULATION_ERROR),
         )
         return None
-    except KeyError as e:
+    except (TypeError, ValueError) as e:
         frappe.throw(
-            _(f"KeyError in get_tax_total_from_items: {str(e)}", TAX_CALCULATION_ERROR)
+            _(f"Invalid tax amount in get_tax_total_from_items: {str(e)}"),
+            title=_(TAX_CALCULATION_ERROR),
         )
-
-        return None
-    except TypeError as e:
-        frappe.throw(
-            _(f"KeyError in get_tax_total_from_items: {str(e)}", TAX_CALCULATION_ERROR)
-        )
-
         return None
 
 
