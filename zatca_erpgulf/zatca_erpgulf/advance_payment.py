@@ -122,37 +122,28 @@ def generate_item_wise_tax_detail(sales_invoice_doc, tax_index=0):
 
     return sales_invoice_doc.taxes[tax_index].item_wise_tax_detail
 
-
 def get_tax_total_from_items(sales_invoice_doc):
-    """Getting tax total for items"""
+    """VAT of the advance, exactly as shown on the form and posted to the ledger."""
     try:
-        total_tax = 0
-        tax_detail = generate_item_wise_tax_detail(sales_invoice_doc)
-        for single_item in sales_invoice_doc.custom_item:
-            _item_tax_amount, tax_percent = get_tax_for_item(
-                tax_detail, single_item.item_code
-            )
-            total_tax = total_tax + (single_item.net_amount * (tax_percent / 100))
+        total_tax = abs(float(sales_invoice_doc.taxes[0].tax_amount or 0))
         return total_tax
+    except IndexError:
+        frappe.throw(
+            _("The tax table is empty. Add one VAT row before sending to ZATCA."),
+            title=_(TAX_CALCULATION_ERROR),
+        )
+        return None
     except AttributeError as e:
         frappe.throw(
-            _(
-                f"AttributeError in get_tax_total_from_items: {str(e)}",
-                TAX_CALCULATION_ERROR,
-            )
+            _(f"AttributeError in get_tax_total_from_items: {str(e)}"),
+            title=_(TAX_CALCULATION_ERROR),
         )
         return None
-    except KeyError as e:
+    except (TypeError, ValueError) as e:
         frappe.throw(
-            _(f"KeyError in get_tax_total_from_items: {str(e)}", TAX_CALCULATION_ERROR)
+            _(f"Invalid tax amount in get_tax_total_from_items: {str(e)}"),
+            title=_(TAX_CALCULATION_ERROR),
         )
-
-        return None
-    except TypeError as e:
-        frappe.throw(
-            _(f"KeyError in get_tax_total_from_items: {str(e)}", TAX_CALCULATION_ERROR)
-        )
-
         return None
 
 
@@ -527,8 +518,9 @@ def customer_data_advance(invoice, sales_invoice_doc):
             cbc_id_4.text = customer_doc.custom_buyer_id
 
         address = None
-        if customer_doc.custom_b2c != 1 and customer_doc.customer_primary_address:
-            address = frappe.get_doc("Address", customer_doc.customer_primary_address)
+        if customer_doc.custom_b2c != 1:
+            if customer_doc.customer_primary_address:
+                address = frappe.get_doc("Address", customer_doc.customer_primary_address)
 
             if not address:
                 frappe.throw(_("Customer address is mandatory for non-B2C customers."))
@@ -583,7 +575,12 @@ def customer_data_advance(invoice, sales_invoice_doc):
 
             cbc_identificationcode_1.text = "SA"
 
+        # cac_partytaxscheme_1 = ET.SubElement(cac_party_2, "cac:PartyTaxScheme")
+        # cac_taxscheme_1 = ET.SubElement(cac_partytaxscheme_1, "cac:TaxScheme")
         cac_partytaxscheme_1 = ET.SubElement(cac_party_2, "cac:PartyTaxScheme")
+        if customer_doc.tax_id and address and address.country == "Saudi Arabia":
+            cbc_companyid_1 = ET.SubElement(cac_partytaxscheme_1, "cbc:CompanyID")
+            cbc_companyid_1.text = customer_doc.tax_id
         cac_taxscheme_1 = ET.SubElement(cac_partytaxscheme_1, "cac:TaxScheme")
         cbc_id_5 = ET.SubElement(cac_taxscheme_1, CBC_ID)
         cbc_id_5.text = "VAT"
@@ -694,8 +691,10 @@ def item_data_advance(invoice, sales_invoice_doc, invoice_number):
             )
 
             cbc_taxamount_3.text = str(
-                Decimal(
-                    str(abs(item_tax_percentage * single_item.amount / 100))
+                abs(
+                    Decimal(str(item_tax_percentage))
+                    * Decimal(str(single_item.amount))
+                    / Decimal("100")
                 ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             )
             cbc_roundingamount = ET.SubElement(cac_taxtotal_2, "cbc:RoundingAmount")
