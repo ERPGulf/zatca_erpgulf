@@ -527,8 +527,9 @@ def customer_data_advance(invoice, sales_invoice_doc):
             cbc_id_4.text = customer_doc.custom_buyer_id
 
         address = None
-        if customer_doc.custom_b2c != 1 and customer_doc.customer_primary_address:
-            address = frappe.get_doc("Address", customer_doc.customer_primary_address)
+        if customer_doc.custom_b2c != 1:
+            if customer_doc.customer_primary_address:
+                address = frappe.get_doc("Address", customer_doc.customer_primary_address)
 
             if not address:
                 frappe.throw(_("Customer address is mandatory for non-B2C customers."))
@@ -583,7 +584,12 @@ def customer_data_advance(invoice, sales_invoice_doc):
 
             cbc_identificationcode_1.text = "SA"
 
+        # cac_partytaxscheme_1 = ET.SubElement(cac_party_2, "cac:PartyTaxScheme")
+        # cac_taxscheme_1 = ET.SubElement(cac_partytaxscheme_1, "cac:TaxScheme")
         cac_partytaxscheme_1 = ET.SubElement(cac_party_2, "cac:PartyTaxScheme")
+        if customer_doc.tax_id and address and address.country == "Saudi Arabia":
+            cbc_companyid_1 = ET.SubElement(cac_partytaxscheme_1, "cbc:CompanyID")
+            cbc_companyid_1.text = customer_doc.tax_id
         cac_taxscheme_1 = ET.SubElement(cac_partytaxscheme_1, "cac:TaxScheme")
         cbc_id_5 = ET.SubElement(cac_taxscheme_1, CBC_ID)
         cbc_id_5.text = "VAT"
