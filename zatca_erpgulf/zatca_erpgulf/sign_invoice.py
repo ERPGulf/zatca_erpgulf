@@ -842,7 +842,7 @@ def clearance_api(
         )
         invoice_doc.db_set(
             "custom_zatca_status",
-            "503 Service Unavailable",
+            "Not Submitted",
             commit=True,
             update_modified=True,
         )
