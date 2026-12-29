@@ -10,6 +10,10 @@ from frappe import _
 import frappe
 from frappe.utils.data import get_time
 from zatca_erpgulf.zatca_erpgulf.country_code import country_code_mapping
+from zatca_erpgulf.zatca_erpgulf.xml_tax_data import (
+    get_document_discount,
+    use_single_discount,
+)
 
 CBC_ID = "cbc:ID"
 DS_TRANSFORM = "ds:Transform"
@@ -867,7 +871,9 @@ def add_document_level_discount_with_tax(invoice, sales_invoice_doc):
         cbc_amount = ET.SubElement(
             cac_allowance_charge, "cbc:Amount", currencyID=sales_invoice_doc.currency
         )
-        if sales_invoice_doc.currency == "SAR":
+        if use_single_discount(sales_invoice_doc):
+            cbc_amount.text = f"{get_document_discount(sales_invoice_doc):.2f}"
+        elif sales_invoice_doc.currency == "SAR":
             base_discount_amount = abs(
                 sales_invoice_doc.get("base_discount_amount", 0.0)
             )

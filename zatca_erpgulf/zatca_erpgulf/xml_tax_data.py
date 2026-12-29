@@ -25,6 +25,34 @@ def payable_rounding_amount(sales_invoice_doc, tax_inclusive_amount):
     )
     return diff if 0 < abs(diff) <= 0.05 else 0
 
+def use_single_discount(sales_invoice_doc):
+    """True for SAR invoices priced exclusive of VAT."""
+    taxes = sales_invoice_doc.get("taxes") or []
+    return bool(
+        sales_invoice_doc.currency == "SAR"
+        and taxes
+        and taxes[0].included_in_print_rate == 0
+    )
+
+
+def get_document_discount(sales_invoice_doc):
+    """Document-level discount in SAR, rounded once (half-up, 2 decimals).
+
+    Every XML field that carries the document discount must use this value so
+    BT-92, BT-107 and the totals derived from them cannot differ by a cent.
+    """
+    discount = sales_invoice_doc.get("base_discount_amount", 0.0) or 0.0
+    return float(
+        Decimal(str(abs(discount))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    )
+
+
+def get_net_after_discount(sales_invoice_doc):
+    """Line total minus document discount, in SAR."""
+    total = sales_invoice_doc.base_total or 0.0
+    return round(round(abs(total), 2) - get_document_discount(sales_invoice_doc), 2)
+
+
 def get_exemption_reason_map():
     """Mapping of the exception reason code accoding to the reason code"""
     return {
@@ -173,9 +201,7 @@ def tax_data(invoice, sales_invoice_doc):
             cbc_taxableamount.set("currencyID", sales_invoice_doc.currency)
 
             if sales_invoice_doc.taxes[0].included_in_print_rate == 0:
-                taxable_amount = sales_invoice_doc.base_total - sales_invoice_doc.get(
-                    "base_discount_amount", 0.0
-                )
+                taxable_amount = get_net_after_discount(sales_invoice_doc)
 
             else: 
                 if sales_invoice_doc.discount_amount ==0:
@@ -324,7 +350,11 @@ def tax_data(invoice, sales_invoice_doc):
             cac_legalmonetarytotal, "cbc:TaxExclusiveAmount"
         )
         cbc_taxexclusiveamount.set("currencyID", sales_invoice_doc.currency)
-        if sales_invoice_doc.taxes[0].included_in_print_rate == 0:
+        if use_single_discount(sales_invoice_doc):
+            cbc_taxexclusiveamount.text = str(
+                get_net_after_discount(sales_invoice_doc)
+            )
+        elif sales_invoice_doc.taxes[0].included_in_print_rate == 0:
             cbc_taxexclusiveamount.text = str(
                 round(
                     abs(
@@ -358,7 +388,15 @@ def tax_data(invoice, sales_invoice_doc):
             cac_legalmonetarytotal, "cbc:TaxInclusiveAmount"
         )
         cbc_taxinclusiveamount.set("currencyID", sales_invoice_doc.currency)
-        if sales_invoice_doc.taxes[0].included_in_print_rate == 0:
+        if use_single_discount(sales_invoice_doc):
+            cbc_taxinclusiveamount.text = str(
+                round(
+                    get_net_after_discount(sales_invoice_doc)
+                    + abs(tax_amount_without_retention),
+                    2,
+                )
+            )
+        elif sales_invoice_doc.taxes[0].included_in_print_rate == 0:
             cbc_taxinclusiveamount.text = str(
                 round(
                     abs(
@@ -399,7 +437,16 @@ def tax_data(invoice, sales_invoice_doc):
         cbc_allowancetotalamount.text = "{:.2f}".format(
             round(abs(sales_invoice_doc.get("discount_amount", 0.0)), 2)
         )
-        if sales_invoice_doc.taxes[0].included_in_print_rate == 0:
+        if use_single_discount(sales_invoice_doc):
+            cbc_allowancetotalamount.text = "{:.2f}".format(
+                get_document_discount(sales_invoice_doc)
+            )
+            total_amount = round(
+                get_net_after_discount(sales_invoice_doc)
+                + abs(tax_amount_without_retention),
+                2,
+            )
+        elif sales_invoice_doc.taxes[0].included_in_print_rate == 0:
             total_amount = round(
                 abs(
                     sales_invoice_doc.total
