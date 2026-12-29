@@ -1350,8 +1350,13 @@ def add_advance_lines(invoice, sales_invoice_doc):
             continue
         advance = frappe.get_doc("Advance Sales Invoice", row.reference_name)
         vat_rate = float(advance.taxes[0].rate)
-        taxable = money(advance.total)
-        vat = money(float(taxable) * vat_rate / 100)
+        # Only the part of the advance used on this invoice, not the whole advance.
+        used = money(row.advance_amount)
+        if used == money(advance.grand_total):
+            taxable = money(advance.total)
+        else:
+            taxable = money(float(used) / (1 + vat_rate / 100))
+        vat = used - taxable
         tax_code = get_tax_code(advance.custom_zatca_tax_category)
         line_id += 1
 
