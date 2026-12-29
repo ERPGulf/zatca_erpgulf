@@ -121,7 +121,7 @@ def generate_item_wise_tax_detail(sales_invoice_doc, tax_index=0):
     sales_invoice_doc.taxes[tax_index].item_wise_tax_detail = json.dumps(item_wise_tax_detail)
 
     return sales_invoice_doc.taxes[tax_index].item_wise_tax_detail
-    
+
 def get_tax_total_from_items(sales_invoice_doc):
     """VAT of the advance, exactly as shown on the form and posted to the ledger."""
     try:
@@ -691,8 +691,10 @@ def item_data_advance(invoice, sales_invoice_doc, invoice_number):
             )
 
             cbc_taxamount_3.text = str(
-                Decimal(
-                    str(abs(item_tax_percentage * single_item.amount / 100))
+                abs(
+                    Decimal(str(item_tax_percentage))
+                    * Decimal(str(single_item.amount))
+                    / Decimal("100")
                 ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             )
             cbc_roundingamount = ET.SubElement(cac_taxtotal_2, "cbc:RoundingAmount")
