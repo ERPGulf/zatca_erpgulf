@@ -1432,21 +1432,21 @@ def zatca_background(invoice_number: str, source_doc:str|dict=None, bypass_backg
                 )
         if not customer_doc.custom_buyer_id_type and customer_doc.custom_buyer_id:
             frappe.throw(_("Buyer ID must be blank if Buyer ID Type is not set."))
-        if "claudion4saudi" in frappe.get_installed_apps():
-            if (
-                hasattr(sales_invoice_doc, "custom_advances_copy")
-                and sales_invoice_doc.custom_advances_copy
-            ):
-                if (
-                    sales_invoice_doc.custom_advances_copy[0].reference_name
-                    and customer_doc.custom_b2c == 1
-                ):
-                    frappe.throw(
-                        _(
-                            "As per ZATCA regulations, Advance allocation is supported for "
-                            "non B2C customers. Please change the Customer type to B2B."
-                        )
-                    )
+        # if "claudion4saudi" in frappe.get_installed_apps():
+        #     if (
+        #         hasattr(sales_invoice_doc, "custom_advances_copy")
+        #         and sales_invoice_doc.custom_advances_copy
+        #     ):
+        #         if (
+        #             sales_invoice_doc.custom_advances_copy[0].reference_name
+        #             and customer_doc.custom_b2c == 1
+        #         ):
+        #             frappe.throw(
+        #                 _(
+        #                     "As per ZATCA regulations, Advance allocation is supported for "
+        #                     "non B2C customers. Please change the Customer type to B2B."
+        #                 )
+        #             )
         if (
             sales_invoice_doc.custom_zatca_nominal_invoice == 1
             and sales_invoice_doc.get("additional_discount_percentage", 0.0) != 100
@@ -1895,20 +1895,20 @@ def zatca_background_on_submit(doc: "str|dict", _method: str = None, bypass_back
                 )
         if not customer_doc.custom_buyer_id_type and customer_doc.custom_buyer_id:
             frappe.throw(_("Buyer ID must be blank if Buyer ID Type is not set."))
-        if "claudion4saudi" in frappe.get_installed_apps():
-            if (
-                hasattr(sales_invoice_doc, "custom_advances_copy")
-                and sales_invoice_doc.custom_advances_copy
-            ):
-                if (
-                    sales_invoice_doc.custom_advances_copy[0].reference_name
-                    and customer_doc.custom_b2c == 1
-                ):
-                    frappe.throw(
-                        _(
-                            "As per ZATCA regulations, Advance allocation is supported for non B2C customers. Please change the Customer type to B2B."
-                        )
-                    )
+        # if "claudion4saudi" in frappe.get_installed_apps():
+        #     if (
+        #         hasattr(sales_invoice_doc, "custom_advances_copy")
+        #         and sales_invoice_doc.custom_advances_copy
+        #     ):
+        #         if (
+        #             sales_invoice_doc.custom_advances_copy[0].reference_name
+        #             and customer_doc.custom_b2c == 1
+        #         ):
+        #             frappe.throw(
+        #                 _(
+        #                     "As per ZATCA regulations, Advance allocation is supported for non B2C customers. Please change the Customer type to B2B."
+        #                 )
+        #             )
 
         if (
             sales_invoice_doc.custom_zatca_nominal_invoice == 1
